@@ -8,7 +8,7 @@ use colored::Colorize;
 
 pub fn symlink_dup_files<'t>(
     output_path: &str,
-    dup_img_hash_paths: impl ExactSizeIterator<Item = (&'t [u8], &'t mut [String])>,
+    dup_img_hash_paths: impl ExactSizeIterator<Item = (&'t [u8], &'t [String])>,
 ) -> Result<()> {
     let mut group_mark = '░';
     let count_align = dup_img_hash_paths.len().to_string().len();
@@ -25,7 +25,9 @@ pub fn symlink_dup_files<'t>(
     let _ = dup_img_hash_paths
         .filter(|(_, vec)| vec.len() > 1)
         .try_for_each(|(hash, slice)| {
-            slice.sort_by(|a, b| {
+            let mut vec = slice.to_vec();
+
+            vec.sort_by(|a, b| {
                 let meta_a = fs::metadata(a).expect("Failed to get metadata");
                 let meta_b = fs::metadata(b).expect("Failed to get metadata");
                 let size_a = meta_a.size();
@@ -39,7 +41,7 @@ pub fn symlink_dup_files<'t>(
                 }
             });
 
-            slice.iter().for_each(|path| {
+            vec.iter().for_each(|path| {
                 println!("{dup_count:>count_align$} {group_mark} {}", path);
 
                 let file_ext = Path::new(path)

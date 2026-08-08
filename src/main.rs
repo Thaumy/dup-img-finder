@@ -84,7 +84,7 @@ fn main() -> Result<()> {
         &args.output_path,
         dup_img_hash_paths
             .iter_mut()
-            .map(|(hash, paths)| (hash.as_ref(), paths.as_mut_slice())),
+            .map(|(hash, paths)| (hash.as_ref(), paths.as_slice())),
     )?;
 
     Ok(())
