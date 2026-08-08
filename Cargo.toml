@@ -29,5 +29,3 @@ serde = "1"
 regex = "1"
 terminal_size = "0.4"
 sqlite = "0.36"
-
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
