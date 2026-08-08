@@ -32,7 +32,6 @@ pub fn symlink_err_files(output_path: &str, err_img_paths: &[String]) -> Result<
         "[INFO]".green(),
         env::current_dir()?.display()
     );
-    println!();
 
     Ok(())
 }

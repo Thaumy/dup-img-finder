@@ -8,6 +8,7 @@ mod read_file;
 mod settings;
 mod symlink_dup_files;
 mod symlink_err_files;
+mod symlink_ident_files;
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -26,6 +27,7 @@ use crate::settings::args::Args;
 use crate::settings::cfg::Config;
 use crate::symlink_dup_files::symlink_dup_files;
 use crate::symlink_err_files::symlink_err_files;
+use crate::symlink_ident_files::{find_ident_paths, symlink_ident_files};
 
 fn main() -> Result<()> {
     let args: Args = Args::parse();
@@ -80,12 +82,24 @@ fn main() -> Result<()> {
     println!();
 
     symlink_err_files(&args.output_path, err_img_paths.as_slice())?;
+
+    let ident_paths = find_ident_paths(
+        dup_img_hash_paths
+            .iter_mut()
+            .map(|(hash, paths)| (hash.as_ref(), paths.as_slice())),
+    );
+
+    println!();
     symlink_dup_files(
         &args.output_path,
         dup_img_hash_paths
             .iter_mut()
             .map(|(hash, paths)| (hash.as_ref(), paths.as_slice())),
+        &ident_paths,
     )?;
+
+    println!();
+    symlink_ident_files(&args.output_path, &ident_paths)?;
 
     Ok(())
 }

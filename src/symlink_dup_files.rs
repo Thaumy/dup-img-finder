@@ -1,5 +1,5 @@
+use std::collections::HashSet;
 use std::fs;
-use std::ops::ControlFlow;
 use std::os::unix::fs::{symlink as unix_symlink, MetadataExt};
 use std::path::Path;
 
@@ -9,24 +9,29 @@ use colored::Colorize;
 pub fn symlink_dup_files<'t>(
     output_path: &str,
     dup_img_hash_paths: impl ExactSizeIterator<Item = (&'t [u8], &'t [String])>,
+    ident_paths: &[(u128, Vec<String>)],
 ) -> Result<()> {
-    let mut group_mark = '░';
-    let count_align = dup_img_hash_paths.len().to_string().len();
-    let mut dup_count = 0_usize;
+    let ident_set: HashSet<&str> = ident_paths
+        .iter()
+        .flat_map(|(_, paths)| paths.iter().map(String::as_str))
+        .collect();
 
     if dup_img_hash_paths.len() == 0 {
         println!("No duplicate images found");
         return Ok(());
     }
 
-    fs::create_dir_all(format!("{}/dup", output_path))?;
-    println!("{} Duplicate images:", "[DUP]".yellow());
+    let count_align = dup_img_hash_paths.len().to_string().len();
+    let mut dup_groups: Vec<(&'t [u8], Vec<String>)> = vec![];
 
-    let _ = dup_img_hash_paths
+    dup_img_hash_paths
         .filter(|(_, vec)| vec.len() > 1)
-        .try_for_each(|(hash, slice)| {
-            let mut vec = slice.to_vec();
+        .for_each(|(hash, slice)| {
+            if slice.iter().all(|path| ident_set.contains(path.as_str())) {
+                return;
+            }
 
+            let mut vec = slice.to_vec();
             vec.sort_by(|a, b| {
                 let meta_a = fs::metadata(a).expect("Failed to get metadata");
                 let meta_b = fs::metadata(b).expect("Failed to get metadata");
@@ -41,36 +46,54 @@ pub fn symlink_dup_files<'t>(
                 }
             });
 
-            vec.iter().for_each(|path| {
-                println!("{dup_count:>count_align$} {group_mark} {}", path);
-
-                let file_ext = Path::new(path)
-                    .extension()
-                    .expect("Failed to get file extension")
-                    .to_string_lossy();
-
-                if let Err(e) = unix_symlink(
-                    path,
-                    format!("{}/dup/{}-{}.{}", output_path, base64_url::encode(hash), dup_count, file_ext),
-                ) {
-                    println!(
-                        "{dup_count:>count_align$} {group_mark} {} Failed to create symlink for: {} [{}]",
-                        "[ERR]".red(),
-                        path,
-                        e
-                    );
-                }
-                dup_count += 1;
-            });
-
-            if group_mark == '▓' {
-                group_mark = '░'
-            } else {
-                group_mark = '▓'
-            }
-
-            ControlFlow::<()>::Continue(())
+            dup_groups.push((hash, vec));
         });
+
+    if dup_groups.is_empty() {
+        println!("No non-identical duplicate images found");
+        return Ok(());
+    }
+
+    fs::create_dir_all(format!("{}/dup", output_path))?;
+    println!("{} Duplicate images:", "[DUP]".yellow());
+
+    let mut group_mark = '░';
+    let mut dup_count = 0_usize;
+    dup_groups.into_iter().for_each(|(hash, vec)| {
+        vec.iter().for_each(|path| {
+            println!("{dup_count:>count_align$} {group_mark} {}", path);
+
+            let file_ext = Path::new(path)
+                .extension()
+                .expect("Failed to get file extension")
+                .to_string_lossy();
+
+            if let Err(e) = unix_symlink(
+                path,
+                format!(
+                    "{}/dup/{}-{}.{}",
+                    output_path,
+                    base64_url::encode(hash),
+                    dup_count,
+                    file_ext
+                ),
+            ) {
+                println!(
+                    "{dup_count:>count_align$} {group_mark} {} Failed to create symlink for: {} [{}]",
+                    "[ERR]".red(),
+                    path,
+                    e
+                );
+            }
+            dup_count += 1;
+        });
+
+        if group_mark == '▓' {
+            group_mark = '░';
+        } else {
+            group_mark = '▓';
+        }
+    });
 
     println!();
     println!(
