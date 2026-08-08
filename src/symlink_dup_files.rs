@@ -22,7 +22,7 @@ pub fn symlink_dup_files<'t>(
     fs::create_dir_all(format!("{}/dup", output_path))?;
     println!("{} Duplicate images:", "[DUP]".yellow());
 
-    dup_img_hash_paths
+    let _ = dup_img_hash_paths
         .filter(|(_, vec)| vec.len() > 1)
         .try_for_each(|(hash, slice)| {
             slice.sort_by(|a, b| {

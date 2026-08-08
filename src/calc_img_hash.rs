@@ -11,7 +11,7 @@ use crate::fmt_path_for_display::fmt_path_for_display;
 use crate::read_file::read_file;
 
 fn read_img_data(percent: usize, img_path: &str) -> Result<DynamicImage> {
-    let img_data = read_file(percent, &img_path)?;
+    let img_data = read_file(percent, img_path)?;
     let img_data = &img_data[..];
     Ok(image::load_from_memory(img_data)?)
 }
