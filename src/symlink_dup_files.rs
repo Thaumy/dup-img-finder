@@ -27,11 +27,16 @@ pub fn symlink_dup_files<'t>(
     dup_img_hash_paths
         .filter(|(_, vec)| vec.len() > 1)
         .for_each(|(hash, slice)| {
-            if slice.iter().all(|path| ident_set.contains(path.as_str())) {
+            let mut vec: Vec<_> = slice
+                .iter()
+                .filter(|path| !ident_set.contains(path.as_str()))
+                .cloned()
+                .collect();
+
+            if vec.len() <= 1 {
                 return;
             }
 
-            let mut vec = slice.to_vec();
             vec.sort_by(|a, b| {
                 let meta_a = fs::metadata(a).expect("Failed to get metadata");
                 let meta_b = fs::metadata(b).expect("Failed to get metadata");
